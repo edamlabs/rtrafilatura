@@ -52,9 +52,11 @@ lint = [
     "validate-pyproject[all]>=0.27",
     "zizmor>=1.32.0",
     "types-lxml>=2026.2",
+    "e-law[python]>=0.5.7",
 ]
 test = [
     "pytest>=9.2.0",
+    "pytest-asyncio>=1.3",
     "pytest-cov>=7.1",
     "pytest-randomly>=5.1.0",
     "pytest-timeout>=2.4",
@@ -84,6 +86,469 @@ dev = [
 required-version = ">=0.12"
 default-groups = ["dev"]
 cache-keys = [{ file = "pyproject.toml" }, { file = "Cargo.toml" }, { file = "Cargo.lock" }, { file = "crates/**/*.rs" }]
+
+[tool.law]
+catalog = ["eager", "rust/eager"]
+roots = ["src", "tests", "tools"]
+
+# Vendored verbatim from trafilatura 2.3.1 (NOTICE.md, docs/decisions.md 2026-10-22): re-synced upstream, never restyled.
+[tool.law.per-file-ignores]
+"src/rtrafilatura/xml.py" = ["ALL"]
+"src/rtrafilatura/baseline.py" = ["ALL"]
+"src/rtrafilatura/htmlprocessing.py" = ["ALL"]
+"src/rtrafilatura/deduplication.py" = ["ALL"]
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "load_html"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "repair_faulty_html"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "fromstring_bytes"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "sanitize_tree"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "sanitize"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "line_processing"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "trim"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "remove_control_characters"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "normalize_unicode"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "textfilter"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "text_chars_test"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "as_list"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "image_src"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "is_image_file"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "is_dubious_html"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "return_printables_and_spaces"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "safe_base_url"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "safe_relative_url"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "_bounded_members"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "_bounded_inflate"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "_bounded_unbrotli"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "get_base_url"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/utils.py"
+symbol = "fix_relative_urls"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/core.py"
+symbol = "determine_returnstring"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/core.py"
+symbol = "_check_deprecation"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/core.py"
+symbol = "_yaml_scalar"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/core.py"
+symbol = "bare_extraction"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/settings.py"
+symbol = "Document"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/settings.py"
+symbol = "Extractor"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/settings.py"
+symbol = "use_config"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/settings.py"
+symbol = "_get_optional_int"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ALL"
+path = "src/rtrafilatura/settings.py"
+symbol = "set_date_params"
+reason = "vendored from trafilatura 2.3.1 / courlan 1.4.0, NOTICE.md: re-synced upstream, never restyled"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.no-init"
+path = "src/rtrafilatura/__init__.py"
+reason = "drop-in public surface: `import rtrafilatura as trafilatura` (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "banks.no-stdlib-logging"
+path = "src/rtrafilatura/**"
+reason = "a library logs on stdlib loggers so hosts configure it as they do trafilatura's (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "natures.errors-home"
+path = "src/rtrafilatura/errors.py"
+reason = "`rtrafilatura.errors` is a documented public module (docs/errors.md)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "natures.src-layer"
+path = "src/rtrafilatura/{core,settings,utils,metadata,downloads,errors,cli}.py"
+reason = "module paths are trafilatura's public module paths: the drop-in contract"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.shared-word"
+path = "src/rtrafilatura"
+reason = "`trafilatura.utils` is a public module path of the drop-in"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.tests-mirror-src"
+path = "tests/unit/rtrafilatura/test_package.py"
+reason = "pins the package surface held by the licensed `__init__.py`"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "{ost.agnostic-outside-ops,ost.comment-form,elenchos.no-cover-pragma,lexis.no-if-else,symbolon.no-type-ignore,symbolon.final-constant,ost.no-mutable-global,banks.no-prose-pattern}"
+path = "src/rtrafilatura/utils.py"
+reason = "vendored module-level code of utils.py (NOTICE.md: optional brotli/zstd imports, upstream regexes and constants, courlan patterns): `symbol` addresses definitions, not assignments or imports"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "src/rtrafilatura/utils.py"
+reach = "pragma"
+reason = "vendored module-level code of utils.py (NOTICE.md: optional brotli/zstd imports, upstream regexes and constants, courlan patterns): `symbol` addresses definitions, not assignments or imports (typed fallback of the optional zstd import, duck-typed response)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "{ost.comment-form,symbolon.final-constant,ost.no-mutable-global}"
+path = "src/rtrafilatura/settings.py"
+reason = "vendored module-level constants of settings.py (NOTICE.md: BASIC_CLEAN_XPATH, the inline-tag ladder): `symbol` addresses definitions, not assignments"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.comment-form"
+path = "src/rtrafilatura/core.py"
+reason = "vendored comment of `_YAML_RESERVED` (NOTICE.md, trafilatura GH #814): `symbol` addresses definitions, not assignments"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/rtrafilatura/utils.py"
+symbol = "handle_compressed_file"
+reason = "trafilatura's public API kept as a module-level function: the drop-in contract (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/rtrafilatura/utils.py"
+symbol = "detect_encoding"
+reason = "trafilatura's public API kept as a module-level function: the drop-in contract (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/rtrafilatura/utils.py"
+symbol = "decode_file"
+reason = "trafilatura's public API kept as a module-level function: the drop-in contract (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/rtrafilatura/utils.py"
+symbol = "extract_domain"
+reason = "trafilatura's public API kept as a module-level function: the drop-in contract (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/rtrafilatura/core.py"
+symbol = "extract"
+reason = "trafilatura's public API kept as a module-level function: the drop-in contract (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/rtrafilatura/core.py"
+symbol = "extract_with_metadata"
+reason = "trafilatura's public API kept as a module-level function: the drop-in contract (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/rtrafilatura/downloads.py"
+symbol = "fetch_url"
+reason = "trafilatura's public API kept as a module-level function: the drop-in contract (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/rtrafilatura/downloads.py"
+symbol = "fetch_response"
+reason = "trafilatura's public API kept as a module-level function: the drop-in contract (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/rtrafilatura/downloads.py"
+symbol = "is_live_page"
+reason = "trafilatura's public API kept as a module-level function: the drop-in contract (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/rtrafilatura/downloads.py"
+symbol = "create_pool"
+reason = "trafilatura's public API kept as a module-level function: the drop-in contract (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "ost.logic-in-class"
+path = "src/rtrafilatura/metadata.py"
+symbol = "extract_metadata"
+reason = "trafilatura's public API kept as a module-level function: the drop-in contract (docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "{ost.logic-in-class,ost.no-loose-private}"
+path = "src/rtrafilatura/downloads.py"
+symbol = "_determine_headers"
+reason = "upstream private name mirrored from trafilatura (docs/decisions.md 2026-10-22: tests and monkeypatches target it)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "{ost.logic-in-class,ost.no-loose-private}"
+path = "src/rtrafilatura/downloads.py"
+symbol = "_get_retry_strategy"
+reason = "upstream private name mirrored from trafilatura (docs/decisions.md 2026-10-22: tests and monkeypatches target it)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "{ost.logic-in-class,ost.no-loose-private}"
+path = "src/rtrafilatura/downloads.py"
+symbol = "_initiate_pool"
+reason = "upstream private name mirrored from trafilatura (docs/decisions.md 2026-10-22: tests and monkeypatches target it)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "{ost.logic-in-class,ost.no-loose-private}"
+path = "src/rtrafilatura/downloads.py"
+symbol = "_send_request"
+reason = "upstream private name mirrored from trafilatura (docs/decisions.md 2026-10-22: tests and monkeypatches target it)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "{ost.logic-in-class,ost.no-loose-private}"
+path = "src/rtrafilatura/downloads.py"
+symbol = "_is_suitable_response"
+reason = "upstream private name mirrored from trafilatura (docs/decisions.md 2026-10-22: tests and monkeypatches target it)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "{ost.logic-in-class,ost.no-loose-private,symbolon.no-any-field}"
+path = "src/rtrafilatura/core.py"
+symbol = "_internal_extraction"
+reason = "upstream private name mirrored from trafilatura (docs/decisions.md 2026-10-22: tests and monkeypatches target it)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.no-any-field"
+path = "src/rtrafilatura/core.py"
+symbol = "extract"
+reason = "trafilatura's public signature `date_extraction_params: dict[str, Any]` (drop-in contract, docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.no-any-field"
+path = "src/rtrafilatura/core.py"
+symbol = "extract_with_metadata"
+reason = "trafilatura's public signature `date_extraction_params: dict[str, Any]` (drop-in contract, docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.no-any-field"
+path = "src/rtrafilatura/metadata.py"
+symbol = "extract_metadata"
+reason = "trafilatura's public signature `date_config: dict[str, Any]` (drop-in contract, docs/decisions.md 2026-10-22)"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "symbolon.typed"
+path = "tests/**"
+reach = "pragma"
+reason = "tests that pass invalid types on purpose to prove the rejection"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "elenchos.no-ghost-skip"
+path = "tests/unit/rtrafilatura/test_core.py"
+reason = "strict xfail on the declared parity divergences (docs/decisions.md 2026-10-22): fails if one ever starts passing"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "natures.processor-async"
+path = "src/rtrafilatura/processors/native.py"
+symbol = "NativeProcessor"
+reason = "the public API is synchronous (docs/decisions.md 2026-10-22 «Synchronous API»): `extract` calls this `run` and must stay a plain function; the work is CPU-bound Rust"
+approved = "damien (02/12, edamlabs audit)"
+
+[[tool.law.exception]]
+rule = "natures.processor-async"
+path = "src/rtrafilatura/processors/source.py"
+symbol = "SourceProcessor"
+reason = "the public API is synchronous (docs/decisions.md 2026-10-22 «Synchronous API»): `extract` and `extract_metadata` call this `run` and must stay plain functions"
+approved = "damien (02/12, edamlabs audit)"
 
 [tool.maturin]
 manifest-path = "crates/native/Cargo.toml"
@@ -145,6 +610,8 @@ addopts = ["--import-mode=importlib", "-ra", "-m", "not stress and not integrati
 doctest_optionflags = ["ELLIPSIS"]
 pythonpath = ["."]
 strict = true
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["error"]
 timeout = "60"
 markers = [

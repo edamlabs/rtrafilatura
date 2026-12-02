@@ -31,6 +31,7 @@ hooks = [
     { id = "rustfmt", name = "cargo fmt", entry = "cargo fmt --all --check", language = "system", types = ["rust"], pass_filenames = false },
     { id = "ty", name = "ty type check", entry = "uv run --no-sync ty check", language = "system", types_or = ["python", "pyi"], pass_filenames = false },
     { id = "clippy", name = "cargo clippy (warnings are errors)", entry = "cargo clippy --locked --all-targets -- -D warnings", language = "system", types_or = ["rust", "toml"], pass_filenames = false },
+    { id = "law", name = "e-law", entry = "uv run law check --fast", language = "system", types = ["python"], pass_filenames = false },
     { id = "tach", name = "tach architecture check", entry = "uv run --no-sync tach check", language = "system", types_or = ["python", "pyi"], pass_filenames = false },
     { id = "pyproject", name = "validate pyproject", entry = "uv run --no-sync validate-pyproject pyproject.toml", language = "system", files = '^pyproject\.toml$', pass_filenames = false },
     { id = "licenses", name = "third-party licenses match Cargo.lock", entry = "bash -c 'make -s licenses && git diff --exit-code THIRD_PARTY_LICENSES.md'", language = "system", files = '^(Cargo\.(toml|lock)|crates/.*/Cargo\.toml|about\.(toml|hbs))$', pass_filenames = false },
