@@ -18,13 +18,38 @@ from rtrafilatura.utils import line_processing
 if TYPE_CHECKING:
     from rtrafilatura.deduplication import LRUCache
 
-LOGGER = logging.getLogger(__name__)
+LOGGER: Final = logging.getLogger(__name__)
 
 SUPPORTED_FMT_CLI: Final = ("csv", "json", "html", "markdown", "txt", "xml", "xmltei")
 SUPPORTED_FORMATS: Final = frozenset(SUPPORTED_FMT_CLI) | {"python"}
 
 MAX_METADATA_LENGTH: Final = 10000
 LRU_SIZE: Final = 4096
+
+##### TREE CONSTANTS (vendored) #####
+
+# prune cookie/consent banners: fluent prose justext's density metric can't classify; class/id is
+# English even on localized templates.
+_COOKIE_CONSENT_RE = (
+    "cookie[-_]?(?:banner|bar|consent|law|notice|policy|description)|notice[-_]{0,2}cookie"
+    "|consent[-_]?(?:banner|manager|sdk)|borlabs|cookiebot|cmplz|onetrust|moove[-_]?gdpr"
+)
+BASIC_CLEAN_XPATH = XPath(
+    ".//aside|.//div[contains(@class|@id, 'footer')]|.//fencedframe|.//footer|.//script|.//style|.//svg|.//template"
+    f"|.//*[re:test(@class, '{_COOKIE_CONSENT_RE}', 'i') or re:test(@id, '{_COOKIE_CONSENT_RE}', 'i')]",
+    namespaces={"re": "http://exslt.org/regular-expressions"},
+)
+
+### Min length for a repeated span to count as an extraction artifact, not coincidental content.
+MIN_DUPLICATE_LENGTH: Final = 50
+
+### The substring-dedup scans are O(n^2) in accumulated text: skipped beyond this size.
+DEDUPE_SCAN_CAP: Final = 200_000
+
+# inline-tag ladder (single source of truth shared by extractor and serializer):
+INLINE_CONSUMING = {"hi", "ref", "del"}  # element folds its children into its own text
+INLINE_FORMATTABLE = INLINE_CONSUMING | {"code"}  # + code: has text, rendered verbatim
+INLINE_CARRIED = INLINE_FORMATTABLE | {"graphic"}  # + graphic: no text, rendered as image markup
 
 
 def use_config(filename: str | None = None, config: ConfigParser | None = None) -> ConfigParser:
@@ -44,7 +69,7 @@ def use_config(filename: str | None = None, config: ConfigParser | None = None) 
     return parser
 
 
-DEFAULT_CONFIG = use_config()
+DEFAULT_CONFIG: Final = use_config()
 
 
 def _get_optional_int(config: ConfigParser, option: str) -> int | None:
@@ -60,32 +85,6 @@ def set_date_params(extensive: bool = True) -> dict[str, Any]:
         "extensive_search": extensive,
         "max_date": datetime.now().astimezone().strftime("%Y-%m-%d"),
     }
-
-
-##### TREE CONSTANTS (vendored) #####
-
-# prune cookie/consent banners: fluent prose justext's density metric can't classify; class/id is
-# English even on localized templates.
-_COOKIE_CONSENT_RE = (
-    "cookie[-_]?(?:banner|bar|consent|law|notice|policy|description)|notice[-_]{0,2}cookie"
-    "|consent[-_]?(?:banner|manager|sdk)|borlabs|cookiebot|cmplz|onetrust|moove[-_]?gdpr"
-)
-BASIC_CLEAN_XPATH = XPath(
-    ".//aside|.//div[contains(@class|@id, 'footer')]|.//fencedframe|.//footer|.//script|.//style|.//svg|.//template"
-    f"|.//*[re:test(@class, '{_COOKIE_CONSENT_RE}', 'i') or re:test(@id, '{_COOKIE_CONSENT_RE}', 'i')]",
-    namespaces={"re": "http://exslt.org/regular-expressions"},
-)
-
-# min length for a repeated span to count as an extraction artifact (not coincidental content).
-MIN_DUPLICATE_LENGTH = 50
-
-# the substring-dedup scans are O(n^2) in accumulated text; skip beyond this size.
-DEDUPE_SCAN_CAP = 200_000
-
-# inline-tag ladder (single source of truth shared by extractor and serializer):
-INLINE_CONSUMING = {"hi", "ref", "del"}  # element folds its children into its own text
-INLINE_FORMATTABLE = INLINE_CONSUMING | {"code"}  # + code: has text, rendered verbatim
-INLINE_CARRIED = INLINE_FORMATTABLE | {"graphic"}  # + graphic: no text, rendered as image markup
 
 
 ##### EXTRACTOR #####

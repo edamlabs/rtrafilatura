@@ -3,7 +3,6 @@
 import argparse
 import logging
 import sys
-from configparser import ConfigParser
 from pathlib import Path
 
 from rtrafilatura import ENGINE_VERSION, __version__
@@ -42,29 +41,6 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _main_extract(source: bytes | str, url: str | None, args: argparse.Namespace, config: ConfigParser) -> str | None:
-    """One document through `extract` with the command-line options."""
-    return extract(
-        source,
-        url=url,
-        fast=args.fast,
-        favor_precision=args.precision,
-        favor_recall=args.recall,
-        include_comments=args.comments,
-        output_format=args.output_format,
-        target_language=args.lang,
-        include_tables=args.tables,
-        include_images=args.images,
-        include_links=args.links,
-        include_formatting=args.formatting or None,
-        deduplicate=args.deduplicate,
-        with_metadata=args.with_metadata,
-        only_with_metadata=args.only_with_metadata,
-        prune_xpath=args.prune,
-        config=config,
-    )
-
-
 def main(argv: list[str] | None = None) -> int:
     """Run the CLI; returns 0 when at least one document produced output."""
     args = build_parser().parse_args(argv)
@@ -78,7 +54,25 @@ def main(argv: list[str] | None = None) -> int:
     )
     ### Lazy: each document is extracted and written before the next one is fetched.
     results = (
-        _main_extract(content, url, args, config)
+        extract(
+            content,
+            url=url,
+            fast=args.fast,
+            favor_precision=args.precision,
+            favor_recall=args.recall,
+            include_comments=args.comments,
+            output_format=args.output_format,
+            target_language=args.lang,
+            include_tables=args.tables,
+            include_images=args.images,
+            include_links=args.links,
+            include_formatting=args.formatting or None,
+            deduplicate=args.deduplicate,
+            with_metadata=args.with_metadata,
+            only_with_metadata=args.only_with_metadata,
+            prune_xpath=args.prune,
+            config=config,
+        )
         for source, url in sources
         if (content := fetch_url(url) if url else source) is not None
     )

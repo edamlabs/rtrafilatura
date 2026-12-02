@@ -95,7 +95,11 @@ eight threads concurrently with identical results.
 
 ### 2026-10-22 · Tests stay synchronous
 
-**Decision.** Test functions are plain `def test_*`.
+**Superseded 2026-12-02** by the house ruling «every test is a coroutine» (`elenchos.async-test`): tests are
+`async def test_*`, `asyncio_mode = "auto"` with pytest-asyncio, and the synchronous calls under test run inside
+the coroutine unchanged. The public API stays synchronous (below).
+
+**Decision (superseded).** Test functions are plain `def test_*`.
 
 **Evidence.** The code under test is synchronous; an `async def` test would only wrap sync calls in a loop.
 
@@ -136,7 +140,7 @@ the Python façade, the convention of PyO3 projects. The names are fixed in Rust
 
 **Decision.** The engine's HTML result (`h1`, `blockquote`, `ul/li`, `a`, `b`, `td`) is converted to
 trafilatura's XML vocabulary (`head rend`, `quote`, `list/item`, `ref`, `hi`, `row/cell`) by trafilatura's own
-`convert_tags` before the vendored renderers run (`engine.py`).
+`convert_tags` before the vendored renderers run (`processors/native.py`).
 
 **Evidence.** Headings, line breaks and TEI validity match trafilatura; the parity goldens pass for every
 non-declared case.
@@ -146,8 +150,8 @@ non-declared case.
 
 ### 2026-10-22 · Rescue, size and duplicate checks run in Python
 
-**Decision.** The engine's own rescue, size, tree-size and duplicate gates are neutralised (`NEUTRAL_OPTIONS` in
-`engine.py`); `bare_extraction` applies trafilatura's checks on the converted tree.
+**Decision.** The engine's own rescue, size, tree-size and duplicate gates are neutralised (`NativeProcessor._run_options` in
+`processors/native.py`); `bare_extraction` applies trafilatura's checks on the converted tree.
 
 **Evidence.** trafilatura-rs 0.5.0 bugs, reported upstream as
 [nchapman/trafilatura-rs#13](https://github.com/nchapman/trafilatura-rs/issues/13): the baseline fallback appends
@@ -218,7 +222,7 @@ plane); keeping `health.yml` beside esteward (two reports of the same facts).
 ### 2026-10-28 · Engine 0.6.0 closes #13; the Python-side gates stay, as the reference
 
 **Decision.** Bump the engine to trafilatura-rs 0.6.0 (PR #21) and expose its `html2txt` privately; public
-`html2txt` stays trafilatura's vendored implementation. The neutralised engine gates (`NEUTRAL_OPTIONS`) and the
+`html2txt` stays trafilatura's vendored implementation. The neutralised engine gates (`NativeProcessor._run_options`) and the
 Python-side trafilatura 2.3.1 rescue, size, tree-size and duplicate checks stay. `compatibility.md` loses the
 "escaped text is lost" divergence: the engine keeps escaped text from 0.6.0 on.
 

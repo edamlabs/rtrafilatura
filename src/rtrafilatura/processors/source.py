@@ -8,29 +8,23 @@ read on behalf of callers that pass untrusted HTML.
 import logging
 from configparser import ConfigParser
 from copy import copy
-from enum import StrEnum, auto
 from os import PathLike
 from os.path import isfile
 from pathlib import Path
 from typing import Final
 
 from rtrafilatura.downloads import fetch_response
+from rtrafilatura.models import FormatModel
+from rtrafilatura.ops.parser import parser_url_absolute
 from rtrafilatura.settings import Extractor
-from rtrafilatura.utils import MAX_FILE_SIZE, HtmlInput, Response, absolute_url
+from rtrafilatura.utils import MAX_FILE_SIZE, HtmlInput, Response
 
-LOGGER = logging.getLogger(__name__)
+LOGGER: Final = logging.getLogger(__name__)
 
 MAX_PATH_LENGTH: Final = 4096
 
 
-class FormatSource(StrEnum):
-    """How a `str` input is read."""
-
-    HTML = auto()
-    AUTO = auto()
-
-
-class AutoSource:
+class SourceProcessor:
     """Content and origin URL of an input: fetched, read from disk or passed through."""
 
     __slots__ = ()
@@ -50,7 +44,7 @@ class AutoSource:
         limit = config.getint("DEFAULT", "MAX_FILE_SIZE", fallback=MAX_FILE_SIZE)
         with path.open("rb") as handle:
             content = handle.read(limit + 1)
-        return content if len(content) <= limit else AutoSource._common_oversized(path, limit)
+        return content if len(content) <= limit else SourceProcessor._common_oversized(path, limit)
 
     @staticmethod
     def _common_oversized(path: Path, limit: int) -> None:
@@ -60,7 +54,7 @@ class AutoSource:
     @staticmethod
     def _run_url(text: str) -> str | None:
         """The text as a URL to fetch: absolute http(s), one token, nothing else."""
-        return absolute_url(text) if text and not any(char.isspace() for char in text) else None
+        return parser_url_absolute(text) if text and not any(char.isspace() for char in text) else None
 
     @staticmethod
     def _run_path(text: str) -> Path | None:
@@ -93,17 +87,17 @@ class AutoSource:
     @staticmethod
     def bind(options: Extractor, url: str | None) -> Extractor:
         """The options with a fetched URL as document URL, unless the caller set one; the caller's object untouched."""
-        return options if url is None or options.url else AutoSource._bind_copy(options, url)
+        return options if url is None or options.url else SourceProcessor._bind_copy(options, url)
 
     def run(
         self, filecontent: HtmlInput | PathLike[str], input_format: str, config: ConfigParser
     ) -> tuple[HtmlInput | None, str | None]:
         """Content to extract and the URL it was fetched from, if any; None content when a fetch fails or a file is too large."""
-        mode = FormatSource(input_format)
+        mode = FormatModel(input_format)
         match filecontent:
             case PathLike():
                 return self._common_read(Path(filecontent), config), None
-            case str() if mode is FormatSource.AUTO:
+            case str() if mode is FormatModel.AUTO:
                 return self._run_text(filecontent, config)
             case _:
                 return filecontent, None

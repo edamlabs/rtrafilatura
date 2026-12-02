@@ -16,16 +16,16 @@ from typing import Any, Final
 from lxml.etree import XPath, strip_tags
 
 from rtrafilatura.deduplication import LRUCache, content_fingerprint, duplicate_test
-from rtrafilatura.engine import NativeEngine
 from rtrafilatura.errors import ExtractionError
 from rtrafilatura.htmlprocessing import build_html_output, prune_unwanted_nodes
 from rtrafilatura.metadata import extract_metadata
+from rtrafilatura.processors.native import NativeProcessor
+from rtrafilatura.processors.source import SourceProcessor
 from rtrafilatura.settings import DEFAULT_CONFIG, Document, Extractor, use_config
-from rtrafilatura.source import AutoSource
 from rtrafilatura.utils import HtmlInput, load_html, normalize_unicode
 from rtrafilatura.xml import build_json_output, control_xml_output, delete_element, keeps_empty, xmltocsv, xmltotxt
 
-LOGGER = logging.getLogger(__name__)
+LOGGER: Final = logging.getLogger(__name__)
 
 TXT_FORMATS: Final = frozenset({"markdown", "txt"})
 _YAML_FIELDS: Final = tuple(
@@ -220,8 +220,8 @@ def bare_extraction(
         )
 
     ### rtrafilatura extension: a URL or file input resolved before trafilatura's pipeline.
-    content, fetched_url = AutoSource().run(filecontent, input_format, options.config)
-    options = AutoSource.bind(options, fetched_url)
+    content, fetched_url = SourceProcessor().run(filecontent, input_format, options.config)
+    options = SourceProcessor.bind(options, fetched_url)
 
     try:
         # load the HTML tree
@@ -261,7 +261,7 @@ def bare_extraction(
                 prune_xpath = [prune_xpath]
             tree = prune_unwanted_nodes(tree, [XPath(x) for x in prune_xpath])
 
-        postbody, temp_text, commentsbody, temp_comments, language = NativeEngine().run(
+        postbody, temp_text, commentsbody, temp_comments, language = NativeProcessor().run(
             tree, options, options.url or document.url
         )
         len_text, len_comments = len(temp_text), len(temp_comments)
@@ -391,13 +391,14 @@ def _internal_extraction(
         return None
 
     ### TXT formats only output the ID and fingerprint in their metadata header.
-    if options.format not in TXT_FORMATS or options.with_metadata:
-        if options.format == "python":
+    match options.format not in TXT_FORMATS or options.with_metadata, options.format:
+        case True, "python":
             message = "'python' format only usable in bare_extraction() function"
             raise ValueError(message)
-        document.id = record_id
-        ### raw_text is always set by the engine sequence.
-        document.fingerprint = content_fingerprint(f"{document.title} {document.raw_text}")
+        case True, _:
+            document.id = record_id
+            ### raw_text is always set by the engine sequence.
+            document.fingerprint = content_fingerprint(f"{document.title} {document.raw_text}")
 
     document.text = determine_returnstring(document, options)
     return document

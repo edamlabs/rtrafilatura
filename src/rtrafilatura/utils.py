@@ -18,6 +18,7 @@ import sys
 import zipfile
 import zlib
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from functools import lru_cache
 from io import BytesIO
 from types import MappingProxyType
@@ -29,8 +30,6 @@ from charset_normalizer import from_bytes
 from lxml.etree import _Element
 from lxml.html import HtmlElement, HTMLParser, fromstring
 from urllib3.response import HTTPResponse
-
-from rtrafilatura import _native
 
 # response compression
 try:
@@ -60,39 +59,7 @@ except ImportError:  # pragma: no cover
 BROTLI_ERRORS: Final = (brotli.error,) if HAS_BROTLI else ()
 ZSTD_ERRORS: Final = (zstd.ZstdError,) if HAS_ZSTD else ()
 
-LOGGER = logging.getLogger(__name__)
-
-
-class Response:
-    """Store information gathered in a HTTP response object."""
-
-    __slots__ = ["data", "headers", "html", "status", "url"]
-
-    def __init__(self, data: bytes | None, status: int, url: str) -> None:
-        self.data = data
-        self.headers: dict[str, str] | None = None
-        self.html: str | None = None
-        self.status = status
-        self.url = url
-
-    def __bool__(self) -> bool:
-        return self.data is not None
-
-    def __repr__(self) -> str:
-        return self.html or decode_file(self.data)
-
-    def store_headers(self, headerdict: Mapping[str, str]) -> None:
-        """Store response headers with lowercase names."""
-        self.headers = {k.lower(): v for k, v in headerdict.items()}
-
-    def decode_data(self, decode: bool, max_size: int | None = None) -> None:
-        """Decode the bytestring in data and store a string in html."""
-        if decode and self.data:
-            self.html = decode_file(self.data, max_size)
-
-    def as_dict(self) -> dict[str, Any]:
-        """Convert the response object to a dictionary."""
-        return {attr: getattr(self, attr) for attr in self.__slots__}
+LOGGER: Final = logging.getLogger(__name__)
 
 
 ##### INPUT TYPES #####
@@ -123,10 +90,61 @@ RE_FILTER = re.compile(
     flags=re.IGNORECASE,
 )
 
-##### DECOMPRESSION #####
-
 MAX_FILE_SIZE: Final = 20_000_000
 MAX_MEMBERS: Final = 1000
+
+CODEC_ERRORS: Final = (
+    OSError,
+    EOFError,
+    ValueError,
+    StopIteration,
+    zlib.error,
+    lzma.LZMAError,
+    zipfile.BadZipFile,
+    *ZSTD_ERRORS,
+)
+
+DOMAIN_REGEX: Final = re.compile(
+    r"(?:(?:f|ht)tp)s?://(?:[^/?#]{,63}\.)?([^/?#.]{4,63}\.[^/?#]{2,63}|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|[0-9a-f:]{16,})(?:/|$)"
+)
+STRIP_PORT_REGEX: Final = re.compile(r"(?<=\D):\d+")
+
+
+class Response:
+    """Store information gathered in a HTTP response object."""
+
+    __slots__ = ["data", "headers", "html", "status", "url"]
+
+    def __init__(self, data: bytes | None, status: int, url: str) -> None:
+        self.data = data
+        self.headers: dict[str, str] | None = None
+        self.html: str | None = None
+        self.status = status
+        self.url = url
+
+    ##### PUBLIC #####
+
+    def __bool__(self) -> bool:
+        return self.data is not None
+
+    def __repr__(self) -> str:
+        return self.html or decode_file(self.data)
+
+    def store_headers(self, headerdict: Mapping[str, str]) -> None:
+        """Store response headers with lowercase names."""
+        self.headers = {k.lower(): v for k, v in headerdict.items()}
+
+    def decode_data(self, decode: bool, max_size: int | None = None) -> None:
+        """Decode the bytestring in data and store a string in html."""
+        if decode and self.data:
+            self.html = decode_file(self.data, max_size)
+
+    def as_dict(self) -> dict[str, bytes | str | int | dict[str, str] | None]:
+        """Convert the response object to a dictionary."""
+        return {attr: getattr(self, attr) for attr in self.__slots__}
+
+
+##### DECOMPRESSION #####
 
 
 def _bounded_members(raw: bytes, make_dec: Callable[[], Any], max_size: int) -> bytes:
@@ -164,43 +182,55 @@ def _bounded_unbrotli(raw: bytes, max_size: int) -> bytes:
     return out
 
 
-def _bounded_zip(raw: bytes, max_size: int) -> bytes:
-    "First HTML member of a zip archive, read capped: the declared size is not trusted."
-    with zipfile.ZipFile(BytesIO(raw)) as archive:
-        name = next(n for n in archive.namelist() if n.lower().endswith((".html", ".htm")))
-        with archive.open(name) as member:
-            out = member.read(max_size + 1)
-    if len(out) > max_size:
-        raise ValueError("oversized compressed stream")
-    return out
-
-
-def _bounded_attempt(
-    decoder: Callable[[bytes, int], bytes], raw: bytes, max_size: int, errors: tuple[type[Exception], ...]
-) -> bytes | None:
-    "One speculative decoding, None when the payload is not in that format or is oversized."
-    try:
-        return decoder(raw, max_size)
-    except (*errors, ValueError):
-        return None
-
-
 SPECULATIVE: Final = (
     *(((_bounded_unbrotli, BROTLI_ERRORS),) if HAS_BROTLI else ()),
     (_bounded_inflate, (zlib.error,)),
 )
 
 
-def _bounded_speculative(raw: bytes, max_size: int) -> bytes:
-    "No magic number: brotli, then zlib/deflate; the content unchanged when neither fits."
-    return next(
-        (
-            out
-            for decoder, errors in SPECULATIVE
-            if (out := _bounded_attempt(decoder, raw, max_size, errors)) is not None
-        ),
-        raw,
-    )
+class BoundedUtil:
+    """Decompression with an output cap, for the formats trafilatura does not read."""
+
+    __slots__ = ()
+
+    ##### PRIVATE #####
+
+    @staticmethod
+    def _speculative_attempt(
+        decoder: Callable[[bytes, int], bytes], raw: bytes, max_size: int, errors: tuple[type[Exception], ...]
+    ) -> bytes | None:
+        """One speculative decoding, None when the payload is not in that format or is oversized."""
+        try:
+            return decoder(raw, max_size)
+        except (*errors, ValueError):
+            return None
+
+    ############################################################
+
+    ##### PUBLIC #####
+
+    @staticmethod
+    def zip(raw: bytes, max_size: int) -> bytes:
+        """First HTML member of a zip archive, read capped: the declared size is not trusted."""
+        with zipfile.ZipFile(BytesIO(raw)) as archive:
+            name = next(n for n in archive.namelist() if n.lower().endswith((".html", ".htm")))
+            with archive.open(name) as member:
+                out = member.read(max_size + 1)
+        if len(out) > max_size:
+            raise ValueError("oversized compressed stream")
+        return out
+
+    @staticmethod
+    def speculative(raw: bytes, max_size: int) -> bytes:
+        """No magic number: brotli, then zlib/deflate; the content unchanged when neither fits."""
+        return next(
+            (
+                out
+                for decoder, errors in SPECULATIVE
+                if (out := BoundedUtil._speculative_attempt(decoder, raw, max_size, errors)) is not None
+            ),
+            raw,
+        )
 
 
 DECOMPRESSORS: Final[Mapping[bytes, Callable[[bytes, int], bytes]]] = MappingProxyType(
@@ -208,23 +238,13 @@ DECOMPRESSORS: Final[Mapping[bytes, Callable[[bytes, int], bytes]]] = MappingPro
         b"\x1f\x8b\x08": lambda raw, size: _bounded_members(raw, lambda: zlib.decompressobj(31), size),
         b"BZh": lambda raw, size: _bounded_members(raw, bz2.BZ2Decompressor, size),
         b"\xfd7zXZ\x00": lambda raw, size: _bounded_members(raw, lzma.LZMADecompressor, size),
-        b"PK\x03\x04": _bounded_zip,
+        b"PK\x03\x04": BoundedUtil.zip,
         **(
             {b"\x28\xb5\x2f\xfd": lambda raw, size: _bounded_members(raw, zstd.ZstdDecompressor, size)}
             if HAS_ZSTD
             else {}
         ),
     }
-)
-CODEC_ERRORS: Final = (
-    OSError,
-    EOFError,
-    ValueError,
-    StopIteration,
-    zlib.error,
-    lzma.LZMAError,
-    zipfile.BadZipFile,
-    *ZSTD_ERRORS,
 )
 
 
@@ -239,7 +259,7 @@ def handle_compressed_file(filecontent: bytes, max_size: int | None = None) -> b
     size = MAX_FILE_SIZE if max_size is None else max_size
     magic = next((m for m in DECOMPRESSORS if filecontent.startswith(m)), None)
     if magic is None:
-        return _bounded_speculative(filecontent, size)
+        return BoundedUtil.speculative(filecontent, size)
     try:
         return DECOMPRESSORS[magic](filecontent, size)
     except CODEC_ERRORS:
@@ -250,13 +270,52 @@ def handle_compressed_file(filecontent: bytes, max_size: int | None = None) -> b
 ##### DECODING #####
 
 
+class DecodeUtil:
+    """Bytes to text: the guessed encodings of a payload, tried in order."""
+
+    __slots__ = ()
+
+    ##### PRIVATE #####
+
+    @staticmethod
+    def _run_guess(content: bytes, encoding: str) -> str | None:
+        """The content decoded as the guessed encoding, None (and a warning) when it does not fit."""
+        try:
+            return content.decode(encoding)
+        except (LookupError, UnicodeDecodeError):
+            LOGGER.warning("wrong encoding detected: %s", encoding)
+            return None
+
+    ############################################################
+
+    ##### PUBLIC #####
+
+    @staticmethod
+    def run(filecontent: bytes | str | None, max_size: int | None = None) -> str:
+        """Decompress the bytestring if necessary, guess its encoding and decode to a Unicode string."""
+        match filecontent:
+            case None:
+                return ""
+            case str():
+                return filecontent
+        content = handle_compressed_file(filecontent, max_size)
+        with suppress(UnicodeDecodeError):
+            return content.decode("utf-8")
+        return next(
+            (
+                text
+                for encoding in detect_encoding(content)
+                if (text := DecodeUtil._run_guess(content, encoding)) is not None
+            ),
+            str(content, encoding="utf-8", errors="replace"),
+        )
+
+
 def detect_encoding(bytesobject: bytes) -> list[str]:
     """Read all input or first chunk and return a list of encodings."""
-    try:
+    with suppress(UnicodeDecodeError):
         bytesobject.decode("UTF-8")
         return ["utf-8"]
-    except UnicodeDecodeError:
-        pass
     sample = (
         bytesobject
         if len(bytesobject) < DETECT_SAMPLE
@@ -268,21 +327,7 @@ def detect_encoding(bytesobject: bytes) -> list[str]:
 
 def decode_file(filecontent: bytes | str | None, max_size: int | None = None) -> str:
     """Decompress the bytestring if necessary, guess its encoding and decode to a Unicode string."""
-    if filecontent is None:
-        return ""
-    if isinstance(filecontent, str):
-        return filecontent
-    filecontent = handle_compressed_file(filecontent, max_size)
-    try:
-        return filecontent.decode("utf-8")
-    except UnicodeDecodeError:
-        pass
-    for guessed_encoding in detect_encoding(filecontent):
-        try:
-            return filecontent.decode(guessed_encoding)
-        except (LookupError, UnicodeDecodeError):
-            LOGGER.warning("wrong encoding detected: %s", guessed_encoding)
-    return str(filecontent, encoding="utf-8", errors="replace")
+    return DecodeUtil.run(filecontent, max_size)
 
 
 ##### LOADING #####
@@ -534,17 +579,6 @@ def safe_relative_url(baseurl: str, url: str) -> str:
         return fix_relative_urls(baseurl, url)
     except ValueError:
         return ""
-
-
-DOMAIN_REGEX: Final = re.compile(
-    r"(?:(?:f|ht)tp)s?://(?:[^/?#]{,63}\.)?([^/?#.]{4,63}\.[^/?#]{2,63}|\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|[0-9a-f:]{16,})(?:/|$)"
-)
-STRIP_PORT_REGEX: Final = re.compile(r"(?<=\D):\d+")
-
-
-def absolute_url(url: str | None) -> str | None:
-    "The URL when the engine's WHATWG parser reads it as absolute http(s) with a host, None otherwise."
-    return url if url and _native.absolute_url(url) is not None else None
 
 
 def extract_domain(url: str) -> str | None:

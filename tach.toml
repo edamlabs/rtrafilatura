@@ -1,6 +1,6 @@
 #  tach · architectural import contracts (Rust-backed) · CI: `tach check` (make arch)
 #  Layers mirror trafilatura's own module graph: settings/utils/errors (contracts)
-#  ← deduplication/xml/htmlprocessing (renderers) ← downloads/baseline/metadata (engines)
+#  ← deduplication/xml/htmlprocessing (renderers) ← downloads/baseline/metadata (processors)
 #  ← core/cli (use cases) ← rtrafilatura (public surface).
 
 source_roots = ["src"]
@@ -36,8 +36,16 @@ path = "rtrafilatura.errors"
 depends_on = []
 
 [[modules]]
-path = "rtrafilatura.utils"
+path = "rtrafilatura.models"
+depends_on = []
+
+[[modules]]
+path = "rtrafilatura.ops.parser"
 depends_on = ["rtrafilatura._native"]
+
+[[modules]]
+path = "rtrafilatura.utils"
+depends_on = []
 
 [[modules]]
 path = "rtrafilatura.settings"
@@ -67,8 +75,9 @@ depends_on = [
 path = "rtrafilatura.metadata"
 depends_on = [
     "rtrafilatura._native",
+    "rtrafilatura.ops.parser",
     "rtrafilatura.settings",
-    "rtrafilatura.source",
+    "rtrafilatura.processors.source",
     "rtrafilatura.utils",
 ]
 
@@ -80,12 +89,12 @@ depends_on = ["rtrafilatura.settings", "rtrafilatura.utils"]
 path = "rtrafilatura.core"
 depends_on = [
     "rtrafilatura.deduplication",
-    "rtrafilatura.engine",
+    "rtrafilatura.processors.native",
     "rtrafilatura.errors",
     "rtrafilatura.htmlprocessing",
     "rtrafilatura.metadata",
     "rtrafilatura.settings",
-    "rtrafilatura.source",
+    "rtrafilatura.processors.source",
     "rtrafilatura.utils",
     "rtrafilatura.xml",
 ]
@@ -100,15 +109,22 @@ depends_on = [
 ]
 
 [[modules]]
-path = "rtrafilatura.engine"
+path = "rtrafilatura.processors.native"
 depends_on = [
     "rtrafilatura._native",
     "rtrafilatura.baseline",
     "rtrafilatura.htmlprocessing",
+    "rtrafilatura.models",
+    "rtrafilatura.ops.parser",
     "rtrafilatura.settings",
-    "rtrafilatura.utils",
 ]
 
 [[modules]]
-path = "rtrafilatura.source"
-depends_on = ["rtrafilatura.downloads", "rtrafilatura.settings", "rtrafilatura.utils"]
+path = "rtrafilatura.processors.source"
+depends_on = [
+    "rtrafilatura.downloads",
+    "rtrafilatura.models",
+    "rtrafilatura.ops.parser",
+    "rtrafilatura.settings",
+    "rtrafilatura.utils",
+]

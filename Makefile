@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help build build-release test lint format types arch check cargo-fmt clean dist stress integration suite publish docs serve cov licenses apidiff fidelity parity benchmark
+.PHONY: help law build build-release test lint format types arch check cargo-fmt clean dist stress integration suite publish docs serve cov licenses apidiff fidelity parity benchmark
 
 help:             ## list targets
 	@awk 'BEGIN{FS=":.*## "} /^[a-z][a-zA-Z0-9_-]*:.*##/ {printf "  \033[32m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -28,13 +28,16 @@ lint:             ## ruff check
 format:           ## ruff format
 	uv run ruff format src tests tools
 
+law:              ## e-law: the house rules
+	uv run law check
+
 types:            ## ty static type check
 	uv run ty check
 
 arch:             ## tach import contracts
 	uv run tach check
 
-check: lint types arch build test ## full gate
+check: lint types arch law build test ## full gate
 
 cov:              ## Rust line coverage driven by the Python suite (gate: 90%)
 	tools/coverage.sh 90

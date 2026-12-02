@@ -7,7 +7,8 @@ import pytest
 from lxml.etree import _Element, fromstring
 from lxml.html import HtmlElement, fragment_fromstring
 
-from rtrafilatura import downloads, source
+from rtrafilatura import downloads
+from rtrafilatura.processors import source
 from rtrafilatura.settings import Document
 
 ##### CONFIG #####
@@ -25,9 +26,9 @@ def open_config(make_config: Callable[..., ConfigParser]) -> ConfigParser:
 @pytest.fixture
 def clear_pools() -> Iterator[None]:
     """A fresh pool table before and after the test."""
-    downloads._POOLS.clear()
+    downloads.SafeDownload.clear()
     yield
-    downloads._POOLS.clear()
+    downloads.SafeDownload.clear()
 
 
 @pytest.fixture
