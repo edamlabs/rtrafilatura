@@ -3,9 +3,10 @@
 import ipaddress
 import logging
 import socket
+from collections.abc import Mapping
 from configparser import ConfigParser
 from types import MappingProxyType
-from typing import Any, Final
+from typing import ClassVar, Final, TypedDict, Unpack
 from urllib.parse import urlparse
 
 import urllib3
@@ -13,7 +14,7 @@ import urllib3
 from rtrafilatura.settings import DEFAULT_CONFIG, Extractor
 from rtrafilatura.utils import MAX_FILE_SIZE, Response
 
-LOGGER = logging.getLogger(__name__)
+LOGGER: Final = logging.getLogger(__name__)
 
 DEFAULT_HEADERS: Final = MappingProxyType(
     {
@@ -28,8 +29,80 @@ RETRY_STATUSES: Final = frozenset({429, 500, 502, 503, 504})
 RETRY_METHODS: Final = frozenset({"GET", "HEAD"})
 HTTP_OK: Final = 200
 SUITABLE_TYPES: Final = ("html", "xml", "text")
+POOL_COUNT: Final = 20
 
-_POOLS: dict[tuple[bool, int, int], urllib3.PoolManager] = {}
+
+class PoolOptions(TypedDict, total=False):
+    """The keyword arguments of the connection pool manager the module builds."""
+
+    headers: Mapping[str, str]
+    retries: urllib3.util.Retry
+    timeout: urllib3.Timeout
+    num_pools: int
+    cert_reqs: str
+    assert_hostname: bool
+
+
+class SafeDownload:
+    """What keeps a download safe and cheap: the SSRF guard and the connection pools shared by the process."""
+
+    __slots__ = ()
+
+    _pools: ClassVar[dict[tuple[bool, int, int], urllib3.PoolManager]] = {}
+
+    ##### PRIVATE #####
+
+    @staticmethod
+    def _vet_blocked(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+        """The first non-public address the host resolves to, if any."""
+        addresses = (ipaddress.ip_address(info[4][0]) for info in socket.getaddrinfo(host, None))
+        return next(
+            (ip for ip in addresses if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved),
+            None,
+        )
+
+    @staticmethod
+    def _pool_options(config: ConfigParser, timeout: int, *, no_ssl: bool) -> PoolOptions:
+        """The pool manager arguments of these download settings."""
+        insecure: PoolOptions = {"cert_reqs": "CERT_NONE", "assert_hostname": False}
+        return {
+            "headers": _determine_headers(config),
+            "retries": _get_retry_strategy(config),
+            "timeout": urllib3.Timeout(total=timeout, connect=timeout),
+            "num_pools": POOL_COUNT,
+            **(insecure if no_ssl else {}),
+        }
+
+    ############################################################
+
+    ##### PUBLIC #####
+
+    @classmethod
+    def vet(cls, url: str, config: ConfigParser) -> None:
+        """Refuse non-public IP addresses when SSRF protection is on."""
+        match urlparse(url).hostname:
+            case _ if not config.getboolean("DEFAULT", "SSRF_PROTECTION", fallback=True):
+                return
+            case None:
+                message = "no host in URL"
+                raise ValueError(message)
+            case str() as host if (ip := cls._vet_blocked(host)) is not None:
+                message = f"blocked non-public IP address: {ip}"
+                raise ValueError(message)
+
+    @classmethod
+    def pool(cls, config: ConfigParser, *, no_ssl: bool = False) -> urllib3.PoolManager:
+        """The shared pool for these download settings, created on first use."""
+        timeout = config.getint("DEFAULT", "DOWNLOAD_TIMEOUT", fallback=30)
+        key = (no_ssl, timeout, config.getint("DEFAULT", "MAX_FILE_SIZE", fallback=MAX_FILE_SIZE))
+        if key not in cls._pools:
+            cls._pools[key] = create_pool(**cls._pool_options(config, timeout, no_ssl=no_ssl))
+        return cls._pools[key]
+
+    @classmethod
+    def clear(cls) -> None:
+        """Forget every shared pool."""
+        cls._pools.clear()
 
 
 def _determine_headers(config: ConfigParser) -> dict[str, str]:
@@ -58,7 +131,7 @@ def _get_retry_strategy(config: ConfigParser) -> urllib3.util.Retry:
     )
 
 
-def create_pool(**kwargs: Any) -> urllib3.PoolManager:
+def create_pool(**kwargs: Unpack[PoolOptions]) -> urllib3.PoolManager:
     """Build a connection pool manager."""
     kwargs.setdefault("cert_reqs", "CERT_REQUIRED")
     return urllib3.PoolManager(**kwargs)
@@ -66,48 +139,12 @@ def create_pool(**kwargs: Any) -> urllib3.PoolManager:
 
 def _initiate_pool(config: ConfigParser, no_ssl: bool = False) -> urllib3.PoolManager:
     """Return the shared pool for these download settings, creating it on first use."""
-    timeout = config.getint("DEFAULT", "DOWNLOAD_TIMEOUT", fallback=30)
-    max_size = config.getint("DEFAULT", "MAX_FILE_SIZE", fallback=MAX_FILE_SIZE)
-    key = (no_ssl, timeout, max_size)
-    pool = _POOLS.get(key)
-    if pool is None:
-        kwargs: dict[str, Any] = {
-            "headers": _determine_headers(config),
-            "retries": _get_retry_strategy(config),
-            "timeout": urllib3.Timeout(total=timeout, connect=timeout),
-            "num_pools": 20,
-        }
-        if no_ssl:
-            kwargs.update(cert_reqs="CERT_NONE", assert_hostname=False)
-        pool = _POOLS[key] = create_pool(**kwargs)
-    return pool
-
-
-def _vet_host_blocked(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
-    """The first non-public address the host resolves to, if any."""
-    addresses = (ipaddress.ip_address(info[4][0]) for info in socket.getaddrinfo(host, None))
-    return next(
-        (ip for ip in addresses if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved),
-        None,
-    )
-
-
-def _vet_host(url: str, config: ConfigParser) -> None:
-    """Refuse non-public IP addresses when SSRF protection is on."""
-    if not config.getboolean("DEFAULT", "SSRF_PROTECTION", fallback=True):
-        return
-    match urlparse(url).hostname:
-        case None:
-            message = "no host in URL"
-            raise ValueError(message)
-        case str() as host if (ip := _vet_host_blocked(host)) is not None:
-            message = f"blocked non-public IP address: {ip}"
-            raise ValueError(message)
+    return SafeDownload.pool(config, no_ssl=no_ssl)
 
 
 def _send_request(url: str, config: ConfigParser, *, no_ssl: bool) -> Response:
     """One GET request, capped at MAX_FILE_SIZE bytes."""
-    _vet_host(url, config)
+    SafeDownload.vet(url, config)
     max_size = config.getint("DEFAULT", "MAX_FILE_SIZE", fallback=MAX_FILE_SIZE)
     pool = _initiate_pool(config, no_ssl)
     raw = pool.request("GET", url, preload_content=False)
@@ -193,15 +230,17 @@ def fetch_response(
     try:
         response = _send_request(url, config, no_ssl=no_ssl)
     except urllib3.exceptions.SSLError as err:
-        if not config.getboolean("DEFAULT", "INSECURE_SSL_FALLBACK", fallback=True):
-            LOGGER.error("SSL error, INSECURE_SSL_FALLBACK is off: %s %s", url, err)
-            return None
-        LOGGER.warning("retrying after SSL error: %s %s", url, err)
-        try:
-            response = _send_request(url, config, no_ssl=True)
-        except (urllib3.exceptions.HTTPError, OSError, ValueError) as failure:
-            LOGGER.warning("request failed: %s %s", url, failure)
-            return None
+        match config.getboolean("DEFAULT", "INSECURE_SSL_FALLBACK", fallback=True):
+            case False:
+                LOGGER.error("SSL error, INSECURE_SSL_FALLBACK is off: %s %s", url, err)
+                return None
+            case _:
+                LOGGER.warning("retrying after SSL error: %s %s", url, err)
+                try:
+                    response = _send_request(url, config, no_ssl=True)
+                except (urllib3.exceptions.HTTPError, OSError, ValueError) as failure:
+                    LOGGER.warning("request failed: %s %s", url, failure)
+                    return None
     except (urllib3.exceptions.HTTPError, OSError, ValueError) as err:
         ### ValueError is the SSRF guard refusing a non-public address.
         LOGGER.warning("request failed: %s %s", url, err)
@@ -213,7 +252,7 @@ def fetch_response(
 def is_live_page(url: str, config: ConfigParser = DEFAULT_CONFIG) -> bool:
     """Send a basic HTTP HEAD request and report whether the page answers 200."""
     try:
-        _vet_host(url, config)
+        SafeDownload.vet(url, config)
         raw = _initiate_pool(config).request("HEAD", url, preload_content=False)
     except (urllib3.exceptions.HTTPError, OSError, ValueError) as err:
         LOGGER.debug("HEAD request failed: %s %s", url, err)

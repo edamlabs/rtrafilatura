@@ -7,7 +7,7 @@ import threading
 from collections.abc import Callable, Iterator
 from configparser import ConfigParser
 from pathlib import Path
-from typing import Any, Final
+from typing import Final
 
 import pytest
 
@@ -103,7 +103,7 @@ def reset_lru() -> Iterator[None]:
 class _Handler(http.server.BaseHTTPRequestHandler):
     """Routes: /article (html), /missing (404), /data (json), /tiny (1 byte), /gzip (compressed)."""
 
-    def log_message(self, format: str, *args: Any) -> None:
+    def log_message(self, format: str, *args: object) -> None:
         """Silence the request log."""
 
     def _respond(self, body: bytes, status: int, content_type: str, extra: dict[str, str] | None = None) -> None:

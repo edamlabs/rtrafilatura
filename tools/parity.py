@@ -5,6 +5,7 @@ against them byte for byte. Needs the `bench` group: `uv run --group bench pytho
 """
 
 import json
+import sys
 from pathlib import Path
 from typing import Final
 
@@ -60,4 +61,4 @@ class GoldenParity:
 
 
 if __name__ == "__main__":
-    print(f"trafilatura {trafilatura.__version__}: {len(GoldenParity().run())} goldens")  # noqa: T201
+    sys.stdout.write(f"trafilatura {trafilatura.__version__}: {len(GoldenParity().run())} goldens\n")

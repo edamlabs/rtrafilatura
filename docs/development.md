@@ -20,8 +20,8 @@ crates/native/src/lib.rs     the PyO3 bridge: functions, result classes, error m
 src/rtrafilatura/            the trafilatura-compatible Python surface
   settings.py                use_config, Extractor, Document, settings.cfg keys
   core.py                    extract, bare_extraction, extract_with_metadata, renderers dispatch
-  engine.py                  NativeEngine: the engine call and the HTML → trafilatura-vocabulary conversion
-  source.py                  input_format: URL and file input resolution
+  processors/native.py          NativeProcessor: the engine call and the HTML → trafilatura-vocabulary conversion
+  processors/source.py          SourceProcessor: input_format, URL and file input resolution
   metadata.py downloads.py cli.py errors.py utils.py
   xml.py baseline.py htmlprocessing.py deduplication.py   vendored verbatim from trafilatura (NOTICE.md)
   data/tei_corpus.dtd        the TEI DTD, from trafilatura

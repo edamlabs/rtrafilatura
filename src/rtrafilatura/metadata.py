@@ -6,9 +6,10 @@ from typing import Any
 from lxml.etree import tostring
 
 from rtrafilatura import _native
+from rtrafilatura.ops.parser import parser_url_absolute
+from rtrafilatura.processors.source import SourceProcessor
 from rtrafilatura.settings import DEFAULT_CONFIG, Document, set_date_params
-from rtrafilatura.source import AutoSource
-from rtrafilatura.utils import HtmlInput, absolute_url, extract_domain, load_html
+from rtrafilatura.utils import HtmlInput, extract_domain, load_html
 
 
 def extract_metadata(
@@ -33,7 +34,7 @@ def extract_metadata(
     Returns:
         A Document containing the extracted metadata; empty when there is nothing to parse.
     """
-    content, fetched_url = AutoSource().run(filecontent, input_format, DEFAULT_CONFIG)
+    content, fetched_url = SourceProcessor().run(filecontent, input_format, DEFAULT_CONFIG)
     default_url = default_url or fetched_url
     tree = load_html(content) if content is not None else None
     if tree is None:
@@ -41,7 +42,7 @@ def extract_metadata(
     date_config = {**date_config} if date_config else set_date_params(extensive)
     meta = _native.extract_metadata_html(
         tostring(tree, encoding="unicode", method="html"),
-        url=absolute_url(default_url),
+        url=parser_url_absolute(default_url),
         excluded_authors=sorted(author_blacklist or ()),
         date_mode="extensive" if date_config.get("extensive_search", extensive) else "fast",
     )
