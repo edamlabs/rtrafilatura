@@ -64,7 +64,7 @@ test = [
     "brotli>=1.2.1",
 ]
 bench = [
-    "trafilatura>=2.3.1",
+    "trafilatura>=2.4.0",
     "pytest-benchmark>=5.3.1",
 ]
 build = [
